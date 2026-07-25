@@ -2,6 +2,12 @@
 Step 5: DTW Comparison Engine
 Do angle-sequences (e.g. user ka rep vs reference ka rep) ko compare karta hai,
 speed/timing ka farq ignore karke, sirf FORM (shape) ka deviation nikalta hai.
+
+ARCHITECTURE NOTE: Ab `pose_angle_live_recorded.py` (canonical pose+angle engine),
+`calibration.py`, aur `rep_segmentation.py` ka existing pipeline reuse karta hai -
+`pose_test.py` / `angle_calculation.py` DEPRECATED hain. Rep-segmentation ka
+apna logic yahan DUPLICATE nahi kiya - warna dono files ke alag smoothing/
+thresholds se contradictory rep-boundaries ban sakti thi.
 """
 
 import numpy as np
@@ -10,31 +16,54 @@ from fastdtw import fastdtw
 from scipy.spatial.distance import euclidean
 from scipy.signal import find_peaks
 
-# Updated imports - detect_active_arm add kar liya hai
-from pose_test import extract_keypoints_from_video, detect_active_arm
-from angle_calculation import get_angle_sequences, interpolate_missing
-from rep_segmentation import find_rep_boundaries, segment_reps
-from calibration import load_calibration, normalize_angle_sequence
+from pose_angle_live_recorded import (
+    extract_angle_sequence_from_video,
+    extract_drift_angle_sequence_from_video,
+    smooth_angle_sequence,
+)
+from rep_segmentation import process_angle_sequence, SMOOTHING_WINDOW
+
+
+# ---------------------------------------------------------
+# STEP 5A-2: Reference video ka DRIFT baseline (elbow torso se drift)
+# ---------------------------------------------------------
+def process_reference_drift(video_path):
+    """
+    Reference video ka drift-angle baseline - RAW degrees (normalize NAHI
+    karte, kyunki drift ka ideal value ek "range" nahi hai, ROUGHLY CONSTANT
+    hona chahiye - strict-form mein upper-arm torso ke saath fixed rehta hai).
+    """
+    print(f"Processing reference drift baseline: {video_path}")
+    drift_angles, arm_name = extract_drift_angle_sequence_from_video(video_path)
+    smoothed_drift = smooth_angle_sequence(drift_angles, window=SMOOTHING_WINDOW)
+    print(f"  Reference drift: mean={np.mean(smoothed_drift):.1f} deg, "
+          f"range={min(smoothed_drift):.1f} to {max(smoothed_drift):.1f} deg")
+    return smoothed_drift
 
 
 # ---------------------------------------------------------
 # STEP 5A: Reference video ko process karna (peak-based normalize)
 # ---------------------------------------------------------
-def process_reference_video(video_path, exercise_name="bicep_curl"):
+def process_reference_video(video_path):
+    """
+    Reference video ek single pre-trimmed rep hai - koi calibration nahi
+    (user-specific nahi hai), khud apne peak/valley se normalize hoti hai.
+
+    Returns
+    -------
+    (normalized: list[float], raw_min_angle: float, raw_max_angle: float)
+    raw_min/max_angle = reference ka apna ACTUAL degree-range (calibration-
+    independent) - scoring.py isay absolute-ROM sanity-check ke liye use karta hai.
+    """
     print(f"Processing reference video: {video_path}")
-    all_keypoints, fps = extract_keypoints_from_video(video_path)
+    elbow_angles, arm_name = extract_angle_sequence_from_video(video_path)
+    print(f"  Reference Video Active Arm: {arm_name}")
 
-    # ---- AUTO-DETECT ARM FOR REFERENCE VIDEO ----
-    _, arm_name = detect_active_arm(all_keypoints)
-    detected_side = arm_name.lower()
-    print(f"  Reference Video Active Arm: {detected_side.upper()}")
+    # Jitter-tolerance: peak/valley dhoondne se pehle smoothing (same design
+    # jo rep_segmentation.py mein hai - consistency ke liye)
+    smoothed_angles = smooth_angle_sequence(elbow_angles, window=SMOOTHING_WINDOW)
 
-    # Dynamically angles nikalo
-    raw_sequences = get_angle_sequences(all_keypoints, exercise_name, detected_side)
-    elbow_angles = interpolate_missing(raw_sequences["elbow_angle"])
-
-    # Peak-based min/max (reference video ke apne extremes se)
-    seq = np.array(elbow_angles)
+    seq = np.array(smoothed_angles)
     peaks, _ = find_peaks(seq, prominence=15)
     valleys, _ = find_peaks(-seq, prominence=15)
 
@@ -51,10 +80,10 @@ def process_reference_video(video_path, exercise_name="bicep_curl"):
     normalized = [(a - min_angle) / (max_angle - min_angle) for a in elbow_angles]
     normalized = [max(0.0, min(1.0, v)) for v in normalized]
 
-    print(f"  Reference video ek single pre-trimmed rep hai, "
-          f"poori sequence ({len(normalized)} frames) ko reference rep maana ja raha hai")
+    print(f"  Reference video poori sequence ({len(normalized)} frames) "
+          f"ko reference rep maana ja raha hai")
 
-    return normalized
+    return normalized, min_angle, max_angle
 
 
 # ---------------------------------------------------------
@@ -77,7 +106,7 @@ def compare_with_dtw(user_rep_sequence, reference_sequence):
 
 
 # ---------------------------------------------------------
-# VISUALIZATION 
+# VISUALIZATION
 # ---------------------------------------------------------
 def plot_dtw_comparison(user_seq, ref_seq, path, save_path="dtw_comparison.png"):
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(12, 9))
@@ -122,30 +151,11 @@ if __name__ == "__main__":
     VIDEO_PATH = "bicep_curl.mp4"
     USER_ID = "test_user_001"
 
-    all_keypoints, fps = extract_keypoints_from_video(VIDEO_PATH)
-    
-    # AUTO-DETECT USER ARM
-    _, arm_name = detect_active_arm(all_keypoints)
-    detected_side = arm_name.lower()
-    
-    # PASS DYNAMIC SIDE TO get_angle_sequences
-    raw_sequences = get_angle_sequences(all_keypoints, "bicep_curl", detected_side)
-    elbow_angles = interpolate_missing(raw_sequences["elbow_angle"])
+    elbow_angles, arm_name = extract_angle_sequence_from_video(VIDEO_PATH)
 
-    calibration = load_calibration(USER_ID)
-    
-    # DYNAMIC JOINT NAME FOR CALIBRATION (e.g., left_elbow)
-    joint_name = f"{detected_side}_elbow"
-    if joint_name not in calibration["joints"]:
-        raise KeyError(f"Calibration data for '{joint_name}' missing! Pehle calibration run karein.")
-        
-    min_angle = calibration["joints"][joint_name]["min_angle"]
-    max_angle = calibration["joints"][joint_name]["max_angle"]
-    
-    normalized = normalize_angle_sequence(elbow_angles, min_angle, max_angle)
-
-    peaks = find_rep_boundaries(normalized, prominence=0.3, min_distance=15)
-    reps = segment_reps(normalized, peaks, min_rep_length=10)
+    # rep_segmentation.py ka existing pipeline reuse - calibration + smoothing +
+    # rep-segmentation sab ussi jagah se, duplicate nahi
+    reps = process_angle_sequence(elbow_angles, arm_name, USER_ID)
 
     if len(reps) >= 2:
         rep1 = reps[0]["data"]
@@ -153,7 +163,7 @@ if __name__ == "__main__":
 
         avg_dev, distance, path, point_devs = compare_with_dtw(rep1, rep2)
 
-        print(f"Rep 1 vs Rep 2 (same video, same person, should be similar):")
+        print(f"\nRep 1 vs Rep 2 (same video, same person, should be similar):")
         print(f"  Average deviation: {avg_dev:.4f} (0-1 scale)")
         print(f"  DTW distance: {distance:.4f}")
         print(f"  -> Expected: LOW deviation (both are your own real reps)")
@@ -166,15 +176,13 @@ if __name__ == "__main__":
     # MODE 2: ACTUAL COMPARISON — reference video ke sath
     # ============================================================
     print("\n=== MODE 2: User vs Reference ===\n")
-    
-    # Yahan apni actual reference video ka naam likhein
-    REFERENCE_VIDEO_PATH = "reference_bicep_curl.mp4" 
-    
-    # Reference video ko process karo (yeh bhi auto-detect karega ke reference video mein konsi side hai)
-    reference_rep = process_reference_video(REFERENCE_VIDEO_PATH, "bicep_curl") 
-    
+
+    REFERENCE_VIDEO_PATH = "AI-Exercise-Form-Analysis-System/reference_bicep_curl.mp4"
+
+    reference_rep, ref_raw_min, ref_raw_max = process_reference_video(REFERENCE_VIDEO_PATH)
+
     print(f"\nComparing each of your {len(reps)} rep(s) against reference:\n")
-    for i, rep in enumerate(reps):
+    for rep in reps:
         user_rep = rep["data"]
         avg_dev, distance, path, point_devs = compare_with_dtw(user_rep, reference_rep)
         print(f"Rep {rep['rep_number']}:")
