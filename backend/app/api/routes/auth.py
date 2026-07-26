@@ -1,8 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.dependencies import get_current_user
 from app.database.session import get_db
+from app.models.user import User
 from app.schemas.auth import (
+    ChangePasswordRequest,
     ForgotPasswordRequest,
     LoginRequest,
     RegisterRequest,
@@ -103,6 +106,33 @@ def reset_password(
 
     try:
         return service.reset_password(request)
+
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e),
+        )
+
+
+@router.put(
+    "/change-password",
+    status_code=status.HTTP_200_OK,
+)
+def change_password(
+    request: ChangePasswordRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Change the password of the currently logged-in user.
+    """
+    service = AuthService(db)
+
+    try:
+        return service.change_password(
+            current_user,
+            request,
+        )
 
     except ValueError as e:
         raise HTTPException(

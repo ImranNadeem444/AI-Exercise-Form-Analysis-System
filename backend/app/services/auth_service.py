@@ -12,6 +12,7 @@ from app.core.reset_token import (
 from app.core.security import hash_password, verify_password
 from app.repositories.user_repository import UserRepository
 from app.schemas.auth import (
+    ChangePasswordRequest,
     ForgotPasswordRequest,
     LoginRequest,
     RegisterRequest,
@@ -166,4 +167,34 @@ class AuthService:
 
         return {
             "message": "Password reset successfully."
+        }
+
+    def change_password(
+        self,
+        user,
+        request: ChangePasswordRequest,
+    ) -> dict:
+        """
+        Change password for the currently logged-in user.
+        """
+
+        if not verify_password(
+            request.current_password,
+            user.hashed_password,
+        ):
+            raise ValueError(
+                "Current password is incorrect."
+            )
+
+        hashed_password = hash_password(
+            request.new_password
+        )
+
+        self.repository.update_password(
+            user,
+            hashed_password,
+        )
+
+        return {
+            "message": "Password changed successfully."
         }

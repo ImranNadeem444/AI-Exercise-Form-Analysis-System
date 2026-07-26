@@ -40,7 +40,21 @@ class ExerciseSessionRepository:
         db: Session,
         user_id: int,
     ) -> ExerciseSession | None:
-        return (
+
+        print("=" * 60)
+        print("CHECKING ACTIVE SESSION")
+        print("User ID:", user_id)
+
+        all_sessions = db.query(ExerciseSession).all()
+
+        print("ALL SESSIONS:")
+
+        for s in all_sessions:
+            print(
+                f"ID={s.id}, USER={s.user_id}, STATUS={s.status}, ENDED_AT={s.ended_at}"
+            )
+
+        result = (
             db.query(ExerciseSession)
             .filter(
                 ExerciseSession.user_id == user_id,
@@ -48,6 +62,11 @@ class ExerciseSessionRepository:
             )
             .first()
         )
+
+        print("MATCHED SESSION:", result)
+        print("=" * 60)
+
+        return result
 
     @staticmethod
     def update(

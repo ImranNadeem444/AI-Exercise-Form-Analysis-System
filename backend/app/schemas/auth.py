@@ -70,3 +70,24 @@ class ResetPasswordRequest(BaseModel):
         if self.new_password != self.confirm_password:
             raise ValueError("Passwords do not match.")
         return self
+
+
+class ChangePasswordRequest(BaseModel):
+    """
+    Data received from the Change Password page.
+    """
+
+    current_password: str
+
+    new_password: str = Field(
+        ...,
+        min_length=8,
+    )
+
+    confirm_password: str
+
+    @model_validator(mode="after")
+    def validate_passwords(self):
+        if self.new_password != self.confirm_password:
+            raise ValueError("Passwords do not match.")
+        return self

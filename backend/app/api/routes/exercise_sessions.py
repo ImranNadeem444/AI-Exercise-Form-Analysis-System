@@ -27,6 +27,12 @@ def start_session(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    print("=" * 60)
+    print("🔥 ROUTE HIT")
+    print("Current User ID:", current_user.id)
+    print("Exercise ID:", session_data.exercise_id)
+    print("=" * 60)
+
     return ExerciseSessionService.start_session(
         db=db,
         user_id=current_user.id,

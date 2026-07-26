@@ -35,11 +35,28 @@ class ExerciseSessionService:
                 detail="Exercise not found.",
             )
 
-        # Check for active session
+        # ================= DEBUG =================
+        print("=" * 60)
+        print("START SESSION CALLED")
+        print("Current User ID:", user_id)
+        print("Requested Exercise ID:", session_data.exercise_id)
+
         active_session = ExerciseSessionRepository.get_active_session(
             db,
             user_id,
         )
+
+        print("Active Session Object:", active_session)
+
+        if active_session:
+            print("Session ID:", active_session.id)
+            print("Session User ID:", active_session.user_id)
+            print("Session Exercise ID:", active_session.exercise_id)
+            print("Session Status:", active_session.status)
+            print("Session Ended At:", active_session.ended_at)
+
+        print("=" * 60)
+        # =========================================
 
         if active_session:
             raise HTTPException(
