@@ -1,13 +1,10 @@
 """
-Step 5: DTW Comparison Engine
-Do angle-sequences (e.g. user ka rep vs reference ka rep) ko compare karta hai,
-speed/timing ka farq ignore karke, sirf FORM (shape) ka deviation nikalta hai.
+Step 5: DTW Comparison Engine (Fully Generic & Config-Driven)
+Do angle-sequences (e.g. user ka rep vs reference ka rep) ko compare karta hai.
 
-ARCHITECTURE NOTE: Ab `pose_angle_live_recorded.py` (canonical pose+angle engine),
-`calibration.py`, aur `rep_segmentation.py` ka existing pipeline reuse karta hai -
-`pose_test.py` / `angle_calculation.py` DEPRECATED hain. Rep-segmentation ka
-apna logic yahan DUPLICATE nahi kiya - warna dono files ke alag smoothing/
-thresholds se contradictory rep-boundaries ban sakti thi.
+ARCHITECTURE NOTE: Ab yeh file exercise_config se connect hai.
+Arm-specific drift logic remove kar di gayi hai kyunke wo ab form_checks 
+ke zariye dynamically handle hoti hai.
 """
 
 import numpy as np
@@ -16,54 +13,32 @@ from fastdtw import fastdtw
 from scipy.spatial.distance import euclidean
 from scipy.signal import find_peaks
 
+# Naye generic imports
+from exercise_config import EXERCISE_CONFIG
 from pose_angle_live_recorded import (
     extract_angle_sequence_from_video,
-    extract_drift_angle_sequence_from_video,
     smooth_angle_sequence,
 )
-from rep_segmentation import process_angle_sequence, SMOOTHING_WINDOW
-
-
-# ---------------------------------------------------------
-# STEP 5A-2: Reference video ka DRIFT baseline (elbow torso se drift)
-# ---------------------------------------------------------
-def process_reference_drift(video_path):
-    """
-    Reference video ka drift-angle baseline - RAW degrees (normalize NAHI
-    karte, kyunki drift ka ideal value ek "range" nahi hai, ROUGHLY CONSTANT
-    hona chahiye - strict-form mein upper-arm torso ke saath fixed rehta hai).
-    """
-    print(f"Processing reference drift baseline: {video_path}")
-    drift_angles, arm_name = extract_drift_angle_sequence_from_video(video_path)
-    smoothed_drift = smooth_angle_sequence(drift_angles, window=SMOOTHING_WINDOW)
-    print(f"  Reference drift: mean={np.mean(smoothed_drift):.1f} deg, "
-          f"range={min(smoothed_drift):.1f} to {max(smoothed_drift):.1f} deg")
-    return smoothed_drift
+from rep_segmentation import process_generic_sequence, SMOOTHING_WINDOW, capture_live_generic_rep_count
 
 
 # ---------------------------------------------------------
 # STEP 5A: Reference video ko process karna (peak-based normalize)
 # ---------------------------------------------------------
-def process_reference_video(video_path):
+def process_reference_video(video_path, exercise_name):
     """
-    Reference video ek single pre-trimmed rep hai - koi calibration nahi
-    (user-specific nahi hai), khud apne peak/valley se normalize hoti hai.
-
-    Returns
-    -------
-    (normalized: list[float], raw_min_angle: float, raw_max_angle: float)
-    raw_min/max_angle = reference ka apna ACTUAL degree-range (calibration-
-    independent) - scoring.py isay absolute-ROM sanity-check ke liye use karta hai.
+    Reference video ek single pre-trimmed rep hai.
+    Config-driven approach use karte hue generic angles extract karta hai.
     """
-    print(f"Processing reference video: {video_path}")
-    elbow_angles, arm_name = extract_angle_sequence_from_video(video_path)
-    print(f"  Reference Video Active Arm: {arm_name}")
+    print(f"Processing reference video: {video_path} for {exercise_name.upper()}")
+    
+    # Ab function exercise_name accept karta hai taake generic side nikal sakay
+    angles, side_name = extract_angle_sequence_from_video(video_path, exercise_name)
+    print(f"  Reference Video Active Side: {side_name}")
 
-    # Jitter-tolerance: peak/valley dhoondne se pehle smoothing (same design
-    # jo rep_segmentation.py mein hai - consistency ke liye)
-    smoothed_angles = smooth_angle_sequence(elbow_angles, window=SMOOTHING_WINDOW)
-
+    smoothed_angles = smooth_angle_sequence(angles, window=SMOOTHING_WINDOW)
     seq = np.array(smoothed_angles)
+    
     peaks, _ = find_peaks(seq, prominence=15)
     valleys, _ = find_peaks(-seq, prominence=15)
 
@@ -77,12 +52,10 @@ def process_reference_video(video_path):
 
     print(f"  Reference range: min={min_angle:.1f}, max={max_angle:.1f}")
 
-    normalized = [(a - min_angle) / (max_angle - min_angle) for a in elbow_angles]
+    normalized = [(a - min_angle) / (max_angle - min_angle) for a in angles]
     normalized = [max(0.0, min(1.0, v)) for v in normalized]
 
-    print(f"  Reference video poori sequence ({len(normalized)} frames) "
-          f"ko reference rep maana ja raha hai")
-
+    print(f"  Reference video poori sequence ({len(normalized)} frames) ko reference rep maana ja raha hai")
     return normalized, min_angle, max_angle
 
 
@@ -139,58 +112,61 @@ def plot_dtw_comparison(user_seq, ref_seq, path, save_path="dtw_comparison.png")
 
 
 # ---------------------------------------------------------
-# MAIN — Do testing modes
+# MAIN — Testing Modes
 # ---------------------------------------------------------
 if __name__ == "__main__":
-
-    # ============================================================
-    # MODE 1: SANITY CHECK — apni hi video ke 2 reps compare karo
-    # ============================================================
-    print("=== MODE 1: Sanity Check (Rep 1 vs Rep 2, same video) ===\n")
-
-    VIDEO_PATH = "bicep_curl.mp4"
     USER_ID = "test_user_001"
 
-    elbow_angles, arm_name = extract_angle_sequence_from_video(VIDEO_PATH)
+    print("Available dynamic exercises:", [k for k, v in EXERCISE_CONFIG.items() if v.get("type") == "dynamic"])
+    ex_choice = input("Enter exercise name (e.g., bicep_curl, squat): ").strip()
 
-    # rep_segmentation.py ka existing pipeline reuse - calibration + smoothing +
-    # rep-segmentation sab ussi jagah se, duplicate nahi
-    reps = process_angle_sequence(elbow_angles, arm_name, USER_ID)
+    if ex_choice not in EXERCISE_CONFIG or EXERCISE_CONFIG[ex_choice].get("type") == "static":
+        print("Invalid exercise ya yeh ek static exercise (like plank) hai jisme DTW use nahi hota.")
+        raise SystemExit
 
-    if len(reps) >= 2:
-        rep1 = reps[0]["data"]
-        rep2 = reps[1]["data"]
+    # Config se reference video path uthana
+    REFERENCE_VIDEO_PATH = EXERCISE_CONFIG[ex_choice].get("reference_video")
+    if not REFERENCE_VIDEO_PATH:
+        print(f"Error: {ex_choice} ke liye reference video config mein nahi mili.")
+        raise SystemExit
 
-        avg_dev, distance, path, point_devs = compare_with_dtw(rep1, rep2)
+    print("\n1. Live Webcam (Perform exercise in front of camera)")
+    print("2. Recorded Video")
+    choice = input("Choice (1/2): ").strip()
 
-        print(f"\nRep 1 vs Rep 2 (same video, same person, should be similar):")
-        print(f"  Average deviation: {avg_dev:.4f} (0-1 scale)")
-        print(f"  DTW distance: {distance:.4f}")
-        print(f"  -> Expected: LOW deviation (both are your own real reps)")
-
-        plot_dtw_comparison(rep1, rep2, path, save_path="sanity_check_dtw.png")
+    print(f"\n=== Extracting User Reps for {ex_choice.upper()} ===")
+    
+    if choice == "1":
+        print("\nWebcam khulega. Side-lock hone ke baad exercise shuru karein. 'q' dabayen khatam hone par.")
+        user_angles, side_name = capture_live_generic_rep_count(ex_choice, USER_ID)
+    elif choice == "2":
+        USER_VIDEO_PATH = input("User ki test video ka path do (e.g., test.mp4): ").strip()
+        user_angles, side_name = extract_angle_sequence_from_video(USER_VIDEO_PATH, ex_choice)
     else:
-        print(f"Sirf {len(reps)} rep(s) mili, sanity check ke liye 2+ chahiye")
+        print("Ghalat choice.")
+        raise SystemExit
 
-    # ============================================================
-    # MODE 2: ACTUAL COMPARISON — reference video ke sath
-    # ============================================================
-    print("\n=== MODE 2: User vs Reference ===\n")
+    # Processing and Segmentation
+    reps = process_generic_sequence(user_angles, side_name, ex_choice, USER_ID)
 
-    REFERENCE_VIDEO_PATH = "AI-Exercise-Form-Analysis-System/reference_bicep_curl.mp4"
+    if not reps:
+        print("User data mein koi rep nahi mili.")
+        raise SystemExit
 
-    reference_rep, ref_raw_min, ref_raw_max = process_reference_video(REFERENCE_VIDEO_PATH)
+    print(f"\n=== Processing Reference Video for {ex_choice.upper()} ===")
+    reference_rep, ref_raw_min, ref_raw_max = process_reference_video(REFERENCE_VIDEO_PATH, ex_choice)
 
     print(f"\nComparing each of your {len(reps)} rep(s) against reference:\n")
     for rep in reps:
         user_rep = rep["data"]
         avg_dev, distance, path, point_devs = compare_with_dtw(user_rep, reference_rep)
+        
         print(f"Rep {rep['rep_number']}:")
-        print(f"  Average deviation: {avg_dev:.4f}")
+        print(f"  Average deviation: {avg_dev:.4f} (0-1 scale)")
         print(f"  DTW distance: {distance:.4f}")
 
         plot_dtw_comparison(user_rep, reference_rep, path,
-                             save_path=f"user_rep{rep['rep_number']}_vs_reference.png")
+                             save_path=f"dtw_{ex_choice}_user_rep{rep['rep_number']}_vs_ref.png")
         print()
 
     print("\n=== Step 5 (DTW) Test Complete ===")
