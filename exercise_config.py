@@ -129,5 +129,35 @@ EXERCISE_CONFIG = {
             }
         ],
         "reference_video": "Ecercises/Plank.mp4"
+    },
+    # ==========================================
+    # IMU SENSOR BASED EXERCISES (ROTATION)
+    # ==========================================
+    "wrist_circle": {
+        "type": "dynamic",
+        "source": "imu_sensor",
+        # Wrist circle mein kalai oopar/neeche (pitch) aur side-to-side (roll) dono taraf ghoomti hai
+        "tracking_axes": ["pitch", "roll"], 
+        # Video (.mp4) ki bajaye ab reference data sensor ki JSON/CSV file se aayega
+        "reference_data": "reference_data/imu_wrist_circle.json", 
+        "min_rom_degree": 45.0  # Kam se kam itne degree rotation lazmi hai ek rep ke liye
+    },
+    
+    "neck_rotation_lr": { # Neck Left-Right Rotation
+        "type": "dynamic",
+        "source": "imu_sensor",
+        # Neck left/right ghoomna Yaw (Z-axis) kehlata hai
+        "tracking_axes": ["yaw"],
+        "reference_data": "reference_data/imu_neck_lr.json",
+        "min_rom_degree": 60.0 
+    },
+    
+    "neck_nodding": { # Neck Up-Down (Yes motion)
+        "type": "dynamic",
+        "source": "imu_sensor",
+        # Oopar/neeche dekhna Pitch (Y-axis) kehlata hai
+        "tracking_axes": ["pitch"],
+        "reference_data": "reference_data/imu_neck_updown.json",
+        "min_rom_degree": 40.0 
     }
 }
