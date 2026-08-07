@@ -27,35 +27,35 @@ export default function ModeSelect({ exercise, onBack, onSelectMode }) {
       </div>
 
       <p className="mb-4 text-sm font-semibold uppercase tracking-wider text-ink-muted">
-        How would you like to track this?
+        Select Tracking Mode
       </p>
 
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <button
           type="button"
           onClick={() => onSelectMode("camera")}
-          className="focus-ring group flex flex-col items-center rounded-card border border-line/60 bg-surface-card p-8 text-center shadow-soft transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-primary/40 hover:shadow-softHover"
+          className="focus-ring group flex flex-col items-center rounded-card border-2 border-brand-primary bg-surface-card p-8 text-center shadow-soft transition-all duration-200 hover:-translate-y-0.5 hover:shadow-softHover"
         >
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-primary/8 text-brand-primary transition-colors duration-200 group-hover:bg-brand-primary group-hover:text-white">
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-primary text-white transition-colors duration-200">
             <CameraIcon className="h-7 w-7" />
           </div>
-          <p className="mt-4 text-base font-bold text-ink">Live Camera</p>
+          <p className="mt-4 text-base font-bold text-ink">Live Webcam (Active)</p>
           <p className="mt-1.5 text-sm text-ink-muted">
-            Get real-time form feedback as you exercise.
+            Get real-time pose tracking, rep counting, and DTW reference feedback.
           </p>
         </button>
 
         <button
           type="button"
-          onClick={() => onSelectMode("upload")}
-          className="focus-ring group flex flex-col items-center rounded-card border border-line/60 bg-surface-card p-8 text-center shadow-soft transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-accent/40 hover:shadow-softHover"
+          onClick={() => onSelectMode("camera")}
+          className="focus-ring group flex flex-col items-center rounded-card border border-line/60 bg-surface-card p-8 text-center shadow-soft opacity-80 transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-primary/40 hover:shadow-softHover"
         >
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-accent/10 text-brand-accent transition-colors duration-200 group-hover:bg-brand-accent group-hover:text-white">
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
             <CloudUploadIcon className="h-7 w-7" />
           </div>
           <p className="mt-4 text-base font-bold text-ink">Upload Video</p>
           <p className="mt-1.5 text-sm text-ink-muted">
-            Analyze a recording at your own pace.
+            (Redirects to Live Webcam session)
           </p>
         </button>
       </div>

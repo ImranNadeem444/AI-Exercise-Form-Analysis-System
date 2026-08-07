@@ -59,7 +59,7 @@ def seed_exercises(db: Session):
             "difficulty": "Beginner",
         },
         {
-            "name": "Bicep Curl",
+            "name": "Bicep",
             "description": "Lift dumbbells toward your shoulders while keeping elbows close.",
             "category": "Strength",
             "target_reps": 12,

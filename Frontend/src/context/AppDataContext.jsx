@@ -25,11 +25,20 @@ function mapUploadToDisplay(item, exerciseNameById) {
     id: item.session_id,
     exerciseId: item.exercise_id,
     name: item.filename,
-    exercise: exerciseNameById[item.exercise_id] || `Exercise #${item.exercise_id}`,
+    exercise:
+      exerciseNameById[item.exercise_id] ||
+      `Exercise #${item.exercise_id}`,
     size: "",
     status: item.analysis_status,
     date: formatDate(new Date(item.uploaded_at)),
     rawDate: item.uploaded_at,
+
+    // AI results
+    score: item.score,
+    reps: item.total_reps ?? 0,
+    correctReps: item.correct_reps ?? 0,
+    incorrectReps: item.incorrect_reps ?? 0,
+    feedback: item.feedback ?? "",
   };
 }
 

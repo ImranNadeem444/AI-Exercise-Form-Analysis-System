@@ -1,0 +1,17 @@
+{
+  "user_id": "string",
+  "calibrated_at": "timestamp",
+  "calibration_mode": "string",
+  "joints": {
+    "left_elbow": {
+      "min_angle": "float",
+      "max_angle": "float",
+      "last_updated_at": "timestamp"
+    },
+    "right_elbow": {
+      "min_angle": "float",
+      "max_angle": "float",
+      "last_updated_at": "timestamp"
+    }
+  }
+}

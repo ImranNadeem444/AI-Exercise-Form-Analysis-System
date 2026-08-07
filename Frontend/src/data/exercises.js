@@ -1,4 +1,3 @@
-
 export const EXERCISES = [
   {
     id: "squats",
@@ -46,13 +45,13 @@ export const EXERCISES = [
     tip: "Rotate slowly through the full range of motion, both directions.",
   },
   {
-    id: "bicep-curl",
-    name: "Bicep Curl",
+    id: "bicep",
+    name: "Bicep",
     icon: "bicep",
     type: "reps",
     target: 12,
     unit: "reps",
-    tip: "Keep your elbows close to your torso through the full curl.",
+    tip: "Keep your arm controlled and follow the reference Bicep movement.",
   },
   {
     id: "neck-stretch",
@@ -74,4 +73,5 @@ export const EXERCISES = [
   },
 ];
 
-export const getExercise = (id) => EXERCISES.find((e) => e.id === id);
+export const getExercise = (id) =>
+  EXERCISES.find((e) => e.id === id);
