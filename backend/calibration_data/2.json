@@ -1,0 +1,17 @@
+{
+  "user_id": "2",
+  "calibrated_at": "2026-07-26T16:24:47.269729",
+  "calibration_mode": "recorded",
+  "joints": {
+    "left_elbow": {
+      "min_angle": 71.30693346761907,
+      "max_angle": 85.26413132712487,
+      "last_updated_at": "2026-07-26T15:28:24.640332"
+    },
+    "right_elbow": {
+      "min_angle": 42.68002643454379,
+      "max_angle": 175.75902170220263,
+      "last_updated_at": "2026-07-26T16:24:47.269729"
+    }
+  }
+}
