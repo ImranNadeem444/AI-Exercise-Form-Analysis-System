@@ -1,6 +1,4 @@
-<<<<<<< HEAD
-# AI-Exercise-Form-Analysis-System
-=======
+
 # AI Exercise Form Analysis System
 
 An AI-powered computer vision fitness assistant that analyzes exercise movements, evaluates workout form, compares user performance with reference exercise patterns, and provides intelligent feedback to help users perform exercises correctly and safely.
@@ -286,8 +284,10 @@ AI-Exercise-Form-Analysis-System-V2/
 │
 ├── backend/
 │
+
 │ ├── app/
 │ │
+
 │ │ ├── api/
 │ │ ├── services/
 │ │ ├── ai/
